@@ -1,0 +1,46 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Portal Siswa (5001)",
+      "type": "shell",
+      "command": "python",
+      "args": ["portal_siswa.py"],
+      "windows": { "command": "py" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "portal", "clear": true }
+    },
+    {
+      "label": "Portal Kepsek-Guru (5002)",
+      "type": "shell",
+      "command": "python",
+      "args": ["portal_penandatangan.py"],
+      "windows": { "command": "py" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "portal", "clear": true }
+    },
+    {
+      "label": "Portal Verifikasi (5003)",
+      "type": "shell",
+      "command": "python",
+      "args": ["portal_verifikasi.py"],
+      "windows": { "command": "py" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "group": "portal", "clear": true }
+    },
+    {
+      "label": "Jalankan 3 Portal",
+      "dependsOn": [
+        "Portal Siswa (5001)",
+        "Portal Kepsek-Guru (5002)",
+        "Portal Verifikasi (5003)"
+      ],
+      "dependsOrder": "parallel",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    }
+  ]
+}

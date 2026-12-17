@@ -31,13 +31,12 @@ HTML_SISWA = f"""<!DOCTYPE html>
 </head>
 <body>
   <header>
-    <div class="container">
-      <h1>Portal Siswa / OSIS — Pengajuan &amp; Pengambilan Berkas Ber-QR</h1>
-      <p>Ajukan proposal acara ke Kepala Sekolah / Guru, lalu unduh berkas ber-QR setelah disahkan.</p>
-      <div class="nav-links">
-        <a class="nav-pill current" href="http://127.0.0.1:5001">1. Portal Siswa / OSIS (:5001)</a>
-        <a class="nav-pill" href="http://127.0.0.1:5002">2. Portal Kepsek / Guru (:5002)</a>
-        <a class="nav-pill" href="http://127.0.0.1:5003">3. Portal Verifikasi (:5003)</a>
+    <div class="container header-inner">
+      {core.CREST_SVG}
+      <div>
+        <div class="eyebrow">Sistem Pengesahan Berkas Digital</div>
+        <h1>Portal Siswa / OSIS</h1>
+        <p>Ajukan proposal acara ke Kepala Sekolah / Guru, lalu unduh berkas ber-QR setelah disahkan.</p>
       </div>
     </div>
   </header>
@@ -47,6 +46,8 @@ HTML_SISWA = f"""<!DOCTYPE html>
       <span class="pov-badge pov-siswa">POV: Siswa / Organisasi (OSIS)</span>
       <h2>Ajukan Berkas Kegiatan untuk Pengesahan</h2>
       <p class="desc">Unggah proposal/surat acara (<strong>PDF</strong>, <strong>PNG/JPG</strong>, atau <strong>TXT</strong>). Setelah ditandatangani di Portal Kepsek/Guru, file ber-QR otomatis muncul di daftar bawah untuk Anda unduh.</p>
+      <ol class="stepper" id="stepper" aria-label="Langkah"><li class="step active"><span class="num">1</span><span class="lbl">Ajukan berkas</span></li><li class="step"><span class="num">2</span><span class="lbl">Menunggu pengesahan</span></li><li class="step"><span class="num">3</span><span class="lbl">Unduh berkas ber-QR</span></li></ol>
+      <div class="stats" id="stats"></div>
 
       <form id="form-ajukan">
         <div class="grid-2">
@@ -70,7 +71,7 @@ HTML_SISWA = f"""<!DOCTYPE html>
           </div>
         </div>
         <div class="field">
-          <label for="aj-berkas">Berkas Proposal / Surat (PDF / PNG / JPG / TXT)</label>
+          <label for="aj-berkas">Berkas Proposal / Surat</label>
           <input type="file" id="aj-berkas" name="berkas" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" required />
         </div>
         <button type="submit" class="btn-primary" id="btn-ajukan">Kirim Pengajuan Pengesahan</button>
@@ -78,12 +79,13 @@ HTML_SISWA = f"""<!DOCTYPE html>
       <div id="res-ajukan" class="result-box"></div>
 
       <div class="section-sep">
-        <h3>Daftar Berkas Pengajuan &amp; Hasil Ber-QR Siswa</h3>
+        <h3>Riwayat Pengajuan &amp; Berkas Ber-QR</h3>
         <button type="button" class="btn-sm" onclick="muatData()">Refresh Daftar</button>
       </div>
-      <div id="list-siswa" class="item-list"></div>
+      <div id="list-siswa" class="item-list"><div class="empty">Memuat daftar berkas...</div></div>
     </section>
   </main>
+  <footer class="foot">Sistem Pengesahan Berkas Digital &middot; Tanda tangan digital RSA-3072 &middot; QR Code</footer>
 
   <div id="modal-preview" class="modal-backdrop" onclick="if(event.target===this) tutupModal()">
     <div class="modal-card">
@@ -118,32 +120,39 @@ HTML_SISWA = f"""<!DOCTYPE html>
 
     function renderList() {{
       const box = document.getElementById('list-siswa');
+      renderStats(state.pengajuan);
+      const terbaru = state.pengajuan[0];
+      setStep(!terbaru ? 1 : (terbaru.status === 'SUDAH_DISAHKAN' ? 3 : 2));
       if (!state.pengajuan.length) {{
-        box.innerHTML = '<div class="item-box">Belum ada berkas yang diajukan.</div>';
+        box.innerHTML = '<div class="empty"><span class="ico">&#128196;</span><strong>Belum ada berkas yang diajukan.</strong><br/>Isi formulir di atas untuk mengirim pengajuan pertama Anda.</div>';
         return;
       }}
       box.innerHTML = state.pengajuan.map(item => {{
         const sudah = item.status === 'SUDAH_DISAHKAN';
         const badge = sudah
-          ? '<span class="status-pill st-done">SUDAH DISAHKAN (QR TERLAMPIR)</span>'
+          ? '<span class="status-pill st-done">SUDAH DISAHKAN</span>'
           : '<span class="status-pill st-wait">MENUNGGU PENGESAHAN</span>';
 
         const aksi = sudah
           ? `
-            <a class="btn-sm ok" href="/api/pengajuan/${{esc(item.id)}}/download/disahkan" download>Download Berkas Ber-QR (${{esc(item.nama_file_disahkan)}})</a>
+            <a class="btn-sm ok" href="/api/pengajuan/${{esc(item.id)}}/download/disahkan" download>Unduh Berkas Ber-QR</a>
             <button type="button" class="btn-sm dark" onclick="bukaPreview('/api/pengajuan/${{esc(item.id)}}/preview/disahkan', 'Preview Berkas Disahkan (Ber-QR)', '${{esc(item.nama_file_disahkan)}}')">Lihat QR di Berkas</button>
-            <a class="btn-sm" href="/api/keys/${{esc(item.pejabat_penandatangan_id)}}/public" download>Download Public Key</a>
-            <a class="btn-sm primary" href="http://127.0.0.1:5003" target="_blank">Buka Portal Verifikasi</a>
+            <a class="btn-sm" href="/api/keys/${{esc(item.pejabat_penandatangan_id)}}/public" download>Kunci Publik</a>
+            <a class="btn-sm gold" href="http://${{location.hostname}}:5003" target="_blank" rel="noopener">Lanjut ke Portal Verifikasi (:5003) &rarr;</a>
           `
-          : `<a class="btn-sm" href="/api/pengajuan/${{esc(item.id)}}/download/asli" download>Lihat Berkas Diajukan (${{esc(item.nama_file_asli)}})</a>`;
+          : `<a class="btn-sm" href="/api/pengajuan/${{esc(item.id)}}/download/asli" download>Lihat Berkas yang Diajukan</a>`;
 
         return `
-          <div class="item-box">
+          <div class="item-box ${{sudah ? 'sah' : 'tunggu'}}">
             <div class="item-head">
               <div>
-                <strong>${{esc(item.nama_kegiatan)}}</strong> (${{esc(item.organisasi)}})<br/>
-                <span class="item-meta">Pengaju: ${{esc(item.pengaju)}} | Tujuan: ${{esc(item.tujuan_label)}} | Diajukan: ${{esc(item.waktu_ajuan)}}</span>
-                ${{sudah ? `<div class="item-meta">Disahkan oleh: <strong>${{esc(item.penandatangan)}} (${{esc(item.jabatan)}})</strong> pada ${{esc(item.waktu_sah)}}</div>` : ''}}
+                <div class="item-title">${{esc(item.nama_kegiatan)}} <small>${{esc(item.organisasi)}}</small></div>
+                <div class="meta-list">
+                  <span><b>Pengaju</b> ${{esc(item.pengaju)}}</span>
+                  <span><b>Tujuan</b> ${{esc(item.tujuan_label)}}</span>
+                  <span><b>Diajukan</b> ${{esc(item.waktu_ajuan)}}</span>
+                  ${{sudah ? `<span><b>Disahkan oleh</b> ${{esc(item.penandatangan)}} (${{esc(item.jabatan)}}) pada ${{esc(item.waktu_sah)}}</span>` : ''}}
+                </div>
               </div>
               ${{badge}}
             </div>
@@ -164,9 +173,10 @@ HTML_SISWA = f"""<!DOCTYPE html>
         const {{ resp, data }} = await fetchJson('/api/pengajuan', {{ method: 'POST', body: fd }});
         if (!resp.ok || !data.ok) throw new Error(data.error || 'Gagal mengirim pengajuan.');
         box.className = 'result-box ok';
-        box.innerHTML = `<div class="result-title">PENGAJUAN BERHASIL DIKIRIM</div><div>Berkas masuk ke antrean <strong>${{esc(data.item.tujuan_label)}}</strong> (Portal :5002) untuk ditandatangani.</div>`;
+        box.innerHTML = `<div class="result-title">PENGAJUAN BERHASIL DIKIRIM</div><div>Berkas masuk ke antrean <strong>${{esc(data.item.tujuan_label)}}</strong> untuk ditandatangani.</div><div style="margin-top:10px"><a class="btn-sm gold" href="http://${{location.hostname}}:5002" target="_blank" rel="noopener">Lanjut ke Portal Kepsek / Guru (:5002) &rarr;</a></div>`;
         e.target.reset();
         await muatData();
+        box.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
       }} catch (err) {{
         box.className = 'result-box err';
         box.innerHTML = `<div class="result-title">GAGAL MENGAJUKAN</div><div>${{esc(err.message)}}</div>`;
@@ -176,6 +186,7 @@ HTML_SISWA = f"""<!DOCTYPE html>
       }}
     }});
 
+    pasangInfoFile('aj-berkas', {core.MAX_UPLOAD_MB}, 'Format: PDF, PNG, JPG, atau TXT. Maksimal {core.MAX_UPLOAD_MB} MB.');
     muatData();
   </script>
 </body>

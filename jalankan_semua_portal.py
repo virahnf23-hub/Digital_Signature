@@ -1,46 +1,56 @@
 #!/usr/bin/env python3
 """
-Launcher Opsional: Menjalankan Ketiga Portal Secara Bersamaan
-- http://127.0.0.1:5001 -> Portal Siswa / OSIS
-- http://127.0.0.1:5002 -> Portal Kepala Sekolah / Guru Penanggung Jawab
-- http://127.0.0.1:5003 -> Portal Verifikasi Keaslian Berkas
-"""
+Menyalakan 3 portal dengan SATU perintah, tetapi sebagai 3 PROSES TERPISAH:
+- http://127.0.0.1:5001 -> portal_siswa.py
+- http://127.0.0.1:5002 -> portal_penandatangan.py
+- http://127.0.0.1:5003 -> portal_verifikasi.py
 
+Hanya perintah menyalakannya yang satu. Tiap portal tetap aplikasi sendiri
+(proses sendiri); satu portal berhenti tidak mematikan yang lain.
+Ctrl+C menghentikan semuanya.
+"""
 from __future__ import annotations
 
-import threading
+import os
+import subprocess
+import sys
 import time
 
-from werkzeug.serving import make_server
-
-import portal_penandatangan
-import portal_siswa
-import portal_verifikasi
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PORTAL = [
+    ("Portal Siswa / OSIS", "portal_siswa.py", 5001),
+    ("Portal Kepsek / Guru", "portal_penandatangan.py", 5002),
+    ("Portal Verifikasi", "portal_verifikasi.py", 5003),
+]
 
 
 def main() -> None:
-    servers = [
-        ("Portal Siswa / OSIS", "127.0.0.1", 5001, portal_siswa.app),
-        ("Portal Kepsek / Guru", "127.0.0.1", 5002, portal_penandatangan.app),
-        ("Portal Verifikasi", "127.0.0.1", 5003, portal_verifikasi.app),
-    ]
-
-    aktif = []
-    for nama, host, port, wsgi_app in servers:
-        srv = make_server(host, port, wsgi_app, threaded=True)
-        t = threading.Thread(target=srv.serve_forever, daemon=True)
-        t.start()
-        aktif.append(srv)
-        print(f"  [AKTIF] {nama:<22} -> http://{host}:{port}")
-
+    proses = []
+    for nama, skrip, port in PORTAL:
+        p = subprocess.Popen([sys.executable, os.path.join(BASE_DIR, skrip)], cwd=BASE_DIR)
+        proses.append((nama, port, p))
+        print(f"  [AKTIF] {nama:<22} -> http://127.0.0.1:{port}  (PID {p.pid})")
+        time.sleep(0.5)
     print("\nTekan Ctrl+C untuk menghentikan semua portal.")
     try:
-        while True:
+        while proses:
+            for item in list(proses):
+                nama, port, p = item
+                if p.poll() is not None:
+                    print(f"  [MATI]  {nama} (:{port}) berhenti (kode {p.returncode}). Portal lain tetap jalan.")
+                    proses.remove(item)
             time.sleep(1)
     except KeyboardInterrupt:
         print("\nMenghentikan semua portal...")
-        for srv in aktif:
-            srv.shutdown()
+    finally:
+        for _, _, p in proses:
+            if p.poll() is None:
+                p.terminate()
+        for _, _, p in proses:
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                p.kill()
 
 
 if __name__ == "__main__":

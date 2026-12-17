@@ -8,7 +8,8 @@ Proyek akhir keamanan siber berbasis Python + Flask dengan pemisahan hak akses (
 | `portal_penandatangan.py` | **Kepala Sekolah / Guru** (periksa ajuan, tandatangani & tempel QR, kelola kunci) | `http://127.0.0.1:5002` |
 | `portal_verifikasi.py` | **Verifikator / Pemeriksa** (verifikasi keaslian berkas ber-QR) | `http://127.0.0.1:5003` |
 | `portal_core.py` | Modul inti kriptografi (**RSA-3072 + RSA-PSS + SHA-256**) & penyimpanan bersama `data_portal/` | — |
-| `jalankan_semua_portal.py` | Launcher opsional untuk menjalankan ketiga portal sekaligus dalam 1 terminal | `:5001`, `:5002`, `:5003` |
+
+> Setiap portal berdiri sendiri (tanpa menu tetap antarportal). Tombol "Lanjut ke ..." hanya muncul sebagai langkah berikutnya setelah aksi selesai: Siswa kirim ajuan -> 5002; Kepsek sahkan -> 5001; Siswa terima berkas ber-QR -> 5003.
 
 ## Instalasi
 ```bash
@@ -17,12 +18,17 @@ pip install -r requirements.txt
 
 ## Cara Menjalankan
 
-### Opsi A — Jalankan Sekaligus (1 Terminal)
+### Satu perintah di satu terminal (tetap 3 proses terpisah)
 ```bash
-python jalankan_semua_portal.py
+py jalankan_semua_portal.py
 ```
+Ctrl+C menghentikan semuanya.
 
-### Opsi B — Jalankan Terpisah (3 Terminal)
+### VS Code: satu klik, 3 terminal
+Buka folder proyek di VS Code, lalu tekan `Ctrl+Shift+B` (atau menu Terminal > Run Build Task).
+Terbuka 3 terminal terpisah, satu per portal (5001, 5002, 5003). Berhenti: ikon tempat sampah di tiap terminal atau Terminal > Terminate Task.
+
+### Atau manual: Jalankan Terpisah (3 Terminal)
 ```bash
 # Terminal 1 (Siswa / OSIS)
 python portal_siswa.py

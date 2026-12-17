@@ -30,13 +30,12 @@ HTML_VERIFIKASI = f"""<!DOCTYPE html>
 </head>
 <body>
   <header>
-    <div class="container">
-      <h1>Portal Verifikasi Keaslian Berkas Digital</h1>
-      <p>Pastikan berkas kegiatan ber-QR benar-benar disahkan oleh Kepala Sekolah / Guru dan belum pernah diubah.</p>
-      <div class="nav-links">
-        <a class="nav-pill" href="http://127.0.0.1:5001">1. Portal Siswa / OSIS (:5001)</a>
-        <a class="nav-pill" href="http://127.0.0.1:5002">2. Portal Kepsek / Guru (:5002)</a>
-        <a class="nav-pill current" href="http://127.0.0.1:5003">3. Portal Verifikasi (:5003)</a>
+    <div class="container header-inner">
+      {core.CREST_SVG}
+      <div>
+        <div class="eyebrow">Sistem Pengesahan Berkas Digital</div>
+        <h1>Portal Verifikasi Keaslian Berkas</h1>
+        <p>Pastikan berkas ber-QR benar-benar disahkan oleh Kepala Sekolah / Guru dan belum pernah diubah.</p>
       </div>
     </div>
   </header>
@@ -46,15 +45,16 @@ HTML_VERIFIKASI = f"""<!DOCTYPE html>
       <span class="pov-badge pov-ver">POV: Siswa / OSIS / Pihak Pemeriksa</span>
       <h2>Verifikasi Keaslian Berkas Ber-QR</h2>
       <p class="desc">Unggah berkas yang sudah disahkan (<code>_disahkan.pdf</code> / <code>_disahkan.png</code>) lalu pilih Kunci Publik penandatangan resmi sekolah atau unggah file <code>_public.pem</code> manual.</p>
+      <ol class="stepper" id="stepper" aria-label="Langkah"><li class="step active"><span class="num">1</span><span class="lbl">Unggah berkas</span></li><li class="step"><span class="num">2</span><span class="lbl">Pilih kunci publik</span></li><li class="step"><span class="num">3</span><span class="lbl">Lihat hasil</span></li></ol>
 
       <form id="form-verify">
         <div class="field">
-          <label for="ver-berkas">1. Berkas yang Sudah Disahkan (<code>_disahkan.pdf</code> / gambar)</label>
+          <label for="ver-berkas">Langkah 1 &mdash; Berkas yang Sudah Disahkan</label>
           <input type="file" id="ver-berkas" name="berkas" accept=".pdf,.png,.jpg,.jpeg,.webp" required />
         </div>
         <div class="grid-2">
           <div class="field">
-            <label for="ver-pejabat">2. Pilih Kunci Publik Penandatangan Sekolah</label>
+            <label for="ver-pejabat">Langkah 2 &mdash; Kunci Publik Penandatangan Sekolah</label>
             <select id="ver-pejabat" name="pejabat_id"></select>
           </div>
           <div class="field">
@@ -67,6 +67,7 @@ HTML_VERIFIKASI = f"""<!DOCTYPE html>
       <div id="res-verify" class="result-box"></div>
     </section>
   </main>
+  <footer class="foot">Sistem Pengesahan Berkas Digital &middot; Tanda tangan digital RSA-3072 &middot; QR Code</footer>
 
   <script>
     {core.COMMON_JS}
@@ -99,10 +100,17 @@ HTML_VERIFIKASI = f"""<!DOCTYPE html>
         if (data.sha256_berkas_saat_ini) extra.push(['SHA-256 (Berkas Ini)', data.sha256_berkas_saat_ini]);
         if (data.id_kunci_publik) extra.push(['ID Kunci Publik (Cek)', data.id_kunci_publik]);
         box.innerHTML = `
-          <div class="result-title">${{data.valid ? 'VALID — Berkas ASLI dan SAH Ditandatangani' : 'TIDAK VALID — Verifikasi Gagal / Terindikasi Manipulasi'}}</div>
-          <div>${{esc(data.alasan)}}</div>
+          <div class="verdict">
+            <div class="verdict-icon">${{data.valid ? '&#10004;' : '&#10006;'}}</div>
+            <div>
+              <div class="result-title">${{data.valid ? 'VALID — Berkas ASLI dan SAH Ditandatangani' : 'TIDAK VALID — Verifikasi Gagal / Terindikasi Manipulasi'}}</div>
+              <div>${{esc(data.alasan)}}</div>
+            </div>
+          </div>
           ${{renderMetaTable(data.info, extra)}}
         `;
+        setStep(3);
+        box.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
       }} catch (err) {{
         box.className = 'result-box err';
         box.innerHTML = `<div class="result-title">ERROR VERIFIKASI</div><div>${{esc(err.message)}}</div>`;
@@ -112,6 +120,9 @@ HTML_VERIFIKASI = f"""<!DOCTYPE html>
       }}
     }});
 
+    pasangInfoFile('ver-berkas', {core.MAX_UPLOAD_MB}, 'Format: PDF, PNG, atau JPG hasil unduhan dari Portal Siswa.');
+    pasangInfoFile('ver-publik', {core.MAX_UPLOAD_MB}, 'Opsional: pakai bila kunci tidak ada di daftar.');
+    document.getElementById('ver-berkas').addEventListener('change', (e) => {{ if (e.target.files.length) setStep(2); }});
     muatPejabat();
   </script>
 </body>

@@ -30,13 +30,12 @@ HTML_PENANDATANGAN = f"""<!DOCTYPE html>
 </head>
 <body>
   <header>
-    <div class="container">
-      <h1>Portal Kepala Sekolah / Guru — Penandatanganan Berkas</h1>
-      <p>Periksa ajuan dari Siswa/OSIS lalu sahkan berkas dengan menempelkan QR Code &amp; tanda tangan RSA-3072.</p>
-      <div class="nav-links">
-        <a class="nav-pill" href="http://127.0.0.1:5001">1. Portal Siswa / OSIS (:5001)</a>
-        <a class="nav-pill current" href="http://127.0.0.1:5002">2. Portal Kepsek / Guru (:5002)</a>
-        <a class="nav-pill" href="http://127.0.0.1:5003">3. Portal Verifikasi (:5003)</a>
+    <div class="container header-inner">
+      {core.CREST_SVG}
+      <div>
+        <div class="eyebrow">Sistem Pengesahan Berkas Digital</div>
+        <h1>Portal Kepala Sekolah / Guru</h1>
+        <p>Periksa ajuan dari Siswa/OSIS, lalu sahkan berkas dengan QR Code dan tanda tangan digital RSA-3072.</p>
       </div>
     </div>
   </header>
@@ -46,16 +45,18 @@ HTML_PENANDATANGAN = f"""<!DOCTYPE html>
       <span class="pov-badge pov-kepsek">POV: Kepala Sekolah / Guru Penanggung Jawab</span>
       <h2>Daftar Pengajuan Masuk &amp; Aksi Penandatanganan</h2>
       <p class="desc">Klik <strong>Tandatangani &amp; Tempel QR</strong> pada berkas ajuan siswa. Setelah selesai, hasil berkas ber-QR otomatis muncul di Portal Siswa/OSIS.</p>
+      <ol class="stepper" id="stepper" aria-label="Langkah"><li class="step active"><span class="num">1</span><span class="lbl">Periksa berkas</span></li><li class="step"><span class="num">2</span><span class="lbl">Masukkan password kunci</span></li><li class="step"><span class="num">3</span><span class="lbl">Sahkan &amp; kirim</span></li></ol>
+      <div class="stats" id="stats"></div>
 
-      <div class="info-demo" id="info-kunci-demo">Memuat daftar kunci pejabat...</div>
+      <details class="info-demo"><summary>Kunci pejabat terdaftar &amp; password demo</summary><div id="info-kunci-demo" style="margin-top:8px">Memuat daftar kunci pejabat...</div></details>
       <div style="margin-bottom:12px;">
         <button type="button" class="btn-sm" onclick="muatData()">Refresh Pengajuan Masuk</button>
+      <div id="res-sign-ok" class="result-box"></div>
       </div>
-      <div id="list-kepsek" class="item-list"></div>
+      <div id="list-kepsek" class="item-list"><div class="empty">Memuat daftar pengajuan...</div></div>
 
-      <div class="section-sep">
-        <h3>Tambah Pasangan Kunci Pejabat Baru (Opsional)</h3>
-      </div>
+      <details class="collapsible">
+      <summary>Tambah Pasangan Kunci Pejabat Baru (Opsional)</summary>
       <form id="form-keygen">
         <div class="grid-2">
           <div class="field">
@@ -80,8 +81,10 @@ HTML_PENANDATANGAN = f"""<!DOCTYPE html>
         <button type="submit" class="btn-primary" id="btn-keygen">Buat &amp; Daftarkan Kunci Pejabat Baru</button>
       </form>
       <div id="res-keygen" class="result-box"></div>
+      </details>
     </section>
   </main>
+  <footer class="foot">Sistem Pengesahan Berkas Digital &middot; Tanda tangan digital RSA-3072 &middot; QR Code</footer>
 
   <div id="modal-preview" class="modal-backdrop" onclick="if(event.target===this) tutupModal()">
     <div class="modal-card">
@@ -116,8 +119,10 @@ HTML_PENANDATANGAN = f"""<!DOCTYPE html>
 
     function renderList() {{
       const box = document.getElementById('list-kepsek');
+      renderStats(state.pengajuan);
+      setStep(activeSignId ? 2 : 1);
       if (!state.pengajuan.length) {{
-        box.innerHTML = '<div class="item-box">Belum ada pengajuan masuk dari siswa/OSIS.</div>';
+        box.innerHTML = '<div class="empty"><span class="ico">&#128229;</span><strong>Belum ada pengajuan masuk.</strong><br/>Ajuan dari Siswa/OSIS akan muncul di sini. Tekan Refresh bila baru dikirim.</div>';
         return;
       }}
       box.innerHTML = state.pengajuan.map(item => {{
@@ -168,18 +173,22 @@ HTML_PENANDATANGAN = f"""<!DOCTYPE html>
           : '';
 
         return `
-          <div class="item-box">
+          <div class="item-box ${{sudah ? 'sah' : 'tunggu'}}">
             <div class="item-head">
               <div>
-                <strong>${{esc(item.nama_kegiatan)}}</strong> (${{esc(item.organisasi)}})<br/>
-                <span class="item-meta">Pengaju: ${{esc(item.pengaju)}} | Berkas: ${{esc(item.nama_file_asli)}} | Tujuan: ${{esc(item.tujuan_label)}}</span>
+                <div class="item-title">${{esc(item.nama_kegiatan)}} <small>${{esc(item.organisasi)}}</small></div>
+                <div class="meta-list">
+                  <span><b>Pengaju</b> ${{esc(item.pengaju)}}</span>
+                  <span><b>Berkas</b> ${{esc(item.nama_file_asli)}}</span>
+                  <span><b>Tujuan</b> ${{esc(item.tujuan_label)}}</span>
+                </div>
               </div>
               ${{badge}}
             </div>
             <div class="item-actions">
               <button type="button" class="btn-sm" onclick="bukaPreview('/api/pengajuan/${{esc(item.id)}}/preview/asli', 'Berkas Asli dari Siswa', '${{esc(item.nama_file_asli)}}')">Lihat Berkas Asli</button>
               ${{!sudah
-                ? `<button type="button" class="btn-sm primary" onclick="activeSignId='${{esc(item.id)}}'; renderList()">Tandatangani &amp; Tempel QR</button>`
+                ? `<button type="button" class="btn-sm gold" onclick="activeSignId='${{esc(item.id)}}'; renderList()">Tandatangani &amp; Tempel QR</button>`
                 : `<button type="button" class="btn-sm dark" onclick="bukaPreview('/api/pengajuan/${{esc(item.id)}}/preview/disahkan', 'Hasil Berkas Ber-QR', '${{esc(item.nama_file_disahkan)}}')">Lihat Hasil Ber-QR</button>`}}
             </div>
             ${{formSign}}
@@ -201,6 +210,11 @@ HTML_PENANDATANGAN = f"""<!DOCTYPE html>
         if (!resp.ok || !data.ok) throw new Error(data.error || 'Gagal menandatangani berkas.');
         activeSignId = null;
         await muatData();
+        setStep(3);
+        const okBox = document.getElementById('res-sign-ok');
+        okBox.className = 'result-box ok';
+        okBox.innerHTML = `<div class="result-title">BERKAS BERHASIL DISAHKAN</div><div>Berkas ber-QR sudah dikirim ke siswa dan siap diunduh.</div><div style="margin-top:10px"><a class="btn-sm gold" href="http://${{location.hostname}}:5001" target="_blank" rel="noopener">Lanjut ke Portal Siswa / OSIS (:5001) &rarr;</a></div>`;
+        okBox.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
       }} catch (err) {{
         errBox.className = 'result-box err';
         errBox.innerHTML = `<div class="result-title">GAGAL MENANDATANGANI</div><div>${{esc(err.message)}}</div>`;
