@@ -1,6 +1,6 @@
 __pycache__/
 *.pyc
-data_portal/
-*.pem
 .env
 .venv/
+data_portal/.db.lock
+data_portal/*.tmp
